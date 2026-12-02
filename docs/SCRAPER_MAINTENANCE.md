@@ -245,7 +245,7 @@ Why `api` is included: it reads the registry for the `/scrapers` list, dry-run, 
 
 **Weekly (~10 minutes)**
 - Open `/scrapers`: sort by status. Handle `parse_error` and `dead` first.
-- `zero_yield`: tell quiet from broken (section 4.C). Do not let them pile up without a decision; if left on purpose, record it in `docs/KNOWN_BROKEN.md` or disable with `--reason`.
+- `zero_yield`: tell quiet from broken (section 4.C). Do not let them pile up without a decision; if left on purpose, record why in the scraper's docstring or disable with `--reason`.
 - Check the Telegram digest: the same scraper appearing again and again = an unresolved problem.
 
 **Monthly**

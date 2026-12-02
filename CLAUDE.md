@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Vareon Intelligence: a cyber threat intelligence platform. ~95 scrapers (RSS, HTML, APIs, X/Twitter, GitHub) feed an NLP + LLM enrichment pipeline; results are served by a FastAPI API and a Next.js UI, and pushed to Telegram. It replaces the older `ScraperNews` + `ScraperNewsWeb` systems, and many modules are ports of that code (docstrings say so). The product was renamed, but the Python packages are still `cti_*` (`cti_core`, `cti_api`, ...).
 
-Code identifiers are English, but **comments, docstrings and commit messages are mostly Indonesian**. Match the surrounding language when editing. **Docs are English**: everything under `docs/` and the READMEs, except `docs/PROGRESS.md` (historical work log) and `CHANGELOG.md` (shown in the UI), which stay Indonesian. Literal program strings quoted in docs (error messages, UI labels, tool output) stay verbatim, with an English gloss. Docstrings are often long and explain *why* (past incidents, phase numbers like "Fase 10.B"); keep that habit.
+Code identifiers are English, but **comments, docstrings and commit messages are mostly Indonesian**. Match the surrounding language when editing. **Docs are English**: everything under `docs/` and the READMEs, except `CHANGELOG.md` (shown in the UI), which stays Indonesian. Literal program strings quoted in docs (error messages, UI labels, tool output) stay verbatim, with an English gloss. Docstrings are often long and explain *why* (past incidents, phase numbers like "Fase 10.B"); keep that habit.
 
 ## Commands
 
@@ -93,12 +93,12 @@ Peta end-to-end (dua jalur ingest `new_cve` dan mirror, diagram mermaid, operasi
 "CVE X tidak muncul"): `docs/CVE_END_TO_END.md`; mulai dari situ. Alur lengkap yang sekarang (ingest `new_cve`, upsert, enrichment, scope tab CVEs, ticket, notifikasi, tujuh
 pencocok nama tech, dan checklist invarian saat mengubah desain) ada di `docs/CVE_TRACKER_FLOW.md`; baca itu
 sebelum menyentuh `cve_tracker`, `techstack_entries`, atau `new_cve`. Rencana katalog tech + mirror CVE:
-`docs/ROADMAP.md` #19; rancangan teknis: `docs/CVE_CATALOG_DESIGN.md` (irisan 1-5 sudah ada di kode:
+`docs/ROADMAP.md` #19 (irisan 1-5 sudah ada di kode:
 resolver, skema katalog/mirror, ingest `cve.mirror_sync` dan promosi ke `cve_tracker` (keduanya mati secara
 default: `CVE_MIRROR__ENABLED`, `CVE_MIRROR__PROMOTE`), serta API katalog/CVE DB/Monitor dan UI-nya (Monitored Tech /
 All Tech / CVE DB). Entri techstack `active=false` disembunyikan dari tab CVEs; pemetaan entri lama ke katalog
-lewat "Map to catalog"). Cutover (`PROMOTE=live` menangguhkan `new_cve`; rollback = flag): runbook
-`docs/CVE_CATALOG_CUTOVER.md`.
+lewat "Map to catalog"). Cutover (`PROMOTE=live` menangguhkan `new_cve`; rollback = flag): `docs/CVE_END_TO_END.md`
+bagian 3.
 
 ### API (`apps/api/src/cti_api`)
 
@@ -112,7 +112,7 @@ The browser never calls `cti-api` directly. Client components call `/api/proxy/[
 
 ### Deployment
 
-CI (`.github/workflows/ci.yml`): ruff, mypy, full pytest, web build, API-contract drift check, compose syntax, Docker image build + in-image smoke import, gitleaks. CD (`deploy.yml`) runs on a self-hosted runner on the prod host after CI is green on `main` and calls `tools/ops/deploy.sh`: Postgres backup, tag running images `:prev`, build, `up -d` (migrate first), wait healthy, auto-rollback on failure (never auto-downgrades the DB). There is no staging. New required `.env` keys must be set on the prod host **before** merging, or the app refuses to start and the deploy rolls back. If you change the runner label in `deploy.yml`, update `tests/unit/test_deploy_pipeline.py`. Details: `docs/CI_CD.md`, `docs/CUTOVER_RUNBOOK.md`.
+CI (`.github/workflows/ci.yml`): ruff, mypy, full pytest, web build, API-contract drift check, compose syntax, Docker image build + in-image smoke import, gitleaks. CD (`deploy.yml`) runs on a self-hosted runner on the prod host after CI is green on `main` and calls `tools/ops/deploy.sh`: Postgres backup, tag running images `:prev`, build, `up -d` (migrate first), wait healthy, auto-rollback on failure (never auto-downgrades the DB). There is no staging. New required `.env` keys must be set on the prod host **before** merging, or the app refuses to start and the deploy rolls back. If you change the runner label in `deploy.yml`, update `tests/unit/test_deploy_pipeline.py`. Details: `docs/CI_CD.md`; per-release upgrade notes (migrations, new `.env` keys, rollback) in `docs/prod-upgrade/<version>.md`.
 
 ## Conventions and gotchas
 
