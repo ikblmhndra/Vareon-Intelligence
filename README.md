@@ -1,19 +1,33 @@
 # Vareon Intelligence
 
-A Cyber Threat Intelligence platform: it collects news and threat signals from ~90 sources (RSS, websites,
-APIs, X/Twitter, GitHub), enriches them with NLP + LLM (classification, threat actors, MITRE ATT&CK TTPs,
-countries), and serves them through a web UI and Telegram alerts. It replaces the old `ScraperNews` +
-`ScraperNewsWeb` systems.
+A Cyber Threat Intelligence platform. About 100 scrapers (RSS, websites, APIs, X/Twitter, GitHub) collect news
+and threat signals; an NLP + LLM pipeline enriches them (relevance, threat actors, MITRE ATT&CK TTPs, IOCs,
+countries, Admiralty confidence); the results are served by a web UI and an API and pushed to Telegram. It
+replaces the old `ScraperNews` + `ScraperNewsWeb` systems. Current version: see `CHANGELOG.md` (also shown in the UI).
+
+**What is in the UI**: Dashboard and Exec view, Newsroom (curated articles) and Intelligence (threat actors,
+entities, indicators, hunting packs), CVE Tracker (monitored tech, CVE DB, tickets), X Intel, weekly Recap,
+monthly Newsletter, Scrapers and Data Health (pipeline status), and Admin (clients, users, third-party keys).
+
+```
+beat (cron) -> scrape.* queues -> scraper fetch() -> dedup -> sink
+            -> enrich queue -> classify, fetch text, summarize, IOCs, TTPs, score -> Postgres
+            -> Telegram alerts / email;  FastAPI <- Next.js (BFF proxy) <- browser
+```
+
+Details: `docs/ARCHITECTURE.md`.
 
 | Part | Contents |
 |---|---|
-| `apps/api` | FastAPI (REST, auth, scraper control) |
-| `apps/web` | Next.js (UI) |
-| `apps/worker` | Celery: `worker` (RSS/API), `worker-browser` (Playwright), `worker-nlp` (spaCy), `beat` (schedule) |
-| `packages/*`, `scrapers/` | DB/enrichment core, scraper framework, the scrapers |
+| `apps/api` | FastAPI (REST, auth, multi-tenant, scraper control, machine API) |
+| `apps/web` | Next.js (UI); the browser only talks to its `/api/proxy` |
+| `apps/worker` | Celery: `worker` (RSS/API/notify/maintenance), `worker-cve`, `worker-browser` (Playwright), `worker-nlp` (enrichment), `beat` (schedule) |
+| `packages/*` | `cti-core` (settings, models, LLM, IOCs), `cti-scraper` (framework + CLI), `cti-enrich`, `cti-alerts` |
+| `scrapers/` | the scraper plugins, one file per source (auto-discovered) |
+| `alembic/` | database migrations |
 | `docker/`, `docker-compose.yml` | images, nginx (TLS), example compose-level env |
 | `tools/ops`, `tools/seed` | operations scripts (deploy, backup, rollback) and seeding |
-| `docs/` | architecture, CI/CD, CVE pipeline, scraper guides, roadmap, per-release upgrade notes |
+| `docs/` | see [Documentation](#documentation) |
 
 ## Deploy from scratch
 
@@ -25,15 +39,14 @@ deletes volumes or data.
 - Linux with **Docker + the `docker compose` plugin**, `python3` (>= 3.9), `curl`, `git`.
 - Outbound internet access: image registries (base images, PyPI during seeding), `raw.githubusercontent.com`/
   GitHub (ATT&CK catalog), scraper source sites, the LLM endpoint, `api.telegram.org`.
-- Enough disk for the images (~6 GB; the staging build used ~9 GB including cache) and RAM for `worker-nlp`
-  (spaCy) + `worker-browser` (Chromium). Drill on 2026-10-02: the whole stack came up healthy in Docker with
-  4 GB of RAM at `*_CONCURRENCY=1` (idle). The default concurrency (4/2/2) and real load have not been tested
-  on a machine that small.
+- About 6-9 GB of disk for the images (plus build cache) and RAM for `worker-nlp` (spaCy) + `worker-browser`
+  (Chromium). The stack comes up in 4 GB of RAM at `*_CONCURRENCY=1`; plan for more with the default
+  concurrency and real load.
 
 ### Steps
 
 ```bash
-git clone https://github.com/ikblmhndra/Niskala-Intelligence.git cti-platform && cd cti-platform
+git clone https://github.com/ikblmhndra/Vareon-Intelligence.git cti-platform && cd cti-platform
 
 cp .env.prod.template .env              # 1. fill in the values (key table below); chmod 600 .env
 cp docker/stack.env.example docker/stack.env   # 2. change POSTGRES_PASSWORD, NGINX_TLS_HOSTS, ports
@@ -59,7 +72,7 @@ Options: `make fresh-deploy ARGS='--skip-build'` (images already built), `--skip
 | Key in `.env` | Status | Notes |
 |---|---|---|
 | `LLM__API_KEY`, `LLM__URL`, `LLM__MODEL` | **required** | OpenAI-compatible endpoint; tested with `GET /models` (no generation) |
-| `TELEGRAM__BOT_TOKEN`, `TELEGRAM__CHAT_ID`, `TELEGRAM__THREAD_IDS` | **required** | tested with `getMe`/`getChat` (no message is sent). `THREAD_IDS` = 22 topics (including `github_poc` and `feed_twitter`, a dedicated thread for general tweets); `thread_id` 0 = the main chat, so fill in each topic's id (Copy Link on the topic in Telegram, the last number) if you want them separate. `check_secrets` prints a NOTE if they are still piled together |
+| `TELEGRAM__BOT_TOKEN`, `TELEGRAM__CHAT_ID`, `TELEGRAM__THREAD_IDS` | **required** | tested with `getMe`/`getChat` (no message is sent). `THREAD_IDS` = 23 topics (see `.env.example`); `thread_id` 0 = the main chat, so fill in each topic's id (Copy Link on the topic in Telegram, the last number) if you want them separate. `check_secrets` prints a NOTE if they are still piled together |
 | `NVD__API_KEY` | optional | without a key you hit NVD's much lower public limit |
 | `GITHUB__TOKEN` | optional | used by the GitHub scrapers (PoC, TTP) |
 | `TWITTER__API_KEY` | optional | twitterapi.io, used by 4 Twitter scrapers that **share one credit balance** |
@@ -104,7 +117,7 @@ printed). 7. Syncs the MITRE ATT&CK catalog. 8. Workers, then **beat last** (bea
    once. There is no scheduled backup by default.
 5. Monitor: the Scrapers tab and `docs/SCRAPER_MAINTENANCE.md` (status meanings, troubleshooting).
 
-### Deploy with a database from a backup (e.g. moving from staging)
+### Deploy with a database from a backup (moving hosts)
 
 For a new host whose database should be filled from a `tools/ops/pg_backup.py` backup instead of starting
 empty:
@@ -161,14 +174,38 @@ rm -rf secrets                                                     # old admin p
 | `docs/superpowers/specs/` | design specs of shipped features (P2-P7, redesign, logbook) |
 | `docs/openapi.json` | generated API contract (`tools/export_openapi.py`) |
 
+## Updating production
+
+Merging to `main` deploys automatically once CI is green (`docs/CI_CD.md`); `make deploy` does the same by hand
+(backup, build, migrate, health check, rollback on failure). Before merging a release, read its
+`docs/prod-upgrade/<version>.md` and set any new required `.env` keys on the host first, or the app refuses to start.
+
 ## Local development
+
+Python 3.12 + [uv](https://docs.astral.sh/uv/); the web app uses pnpm (Node 22).
 
 ```bash
 uv sync --extra dev --locked
-uv run pytest tests/unit tests/contract packages      # fast
-uv run pytest tests/integration                       # needs Docker (testcontainers: throwaway Postgres/Redis), ~7 minutes
-uv run ruff check . && uv run ruff format --check .
-uv run mypy packages/cti-core/src packages/cti-scraper/src   # --strict only for these two packages (same as CI)
+docker compose up -d                                  # Postgres + Redis only; the app runs on the host
+cp .env.example .env                                  # local config; point the postgres/redis hosts at localhost
+uv run alembic upgrade head
+uv run uvicorn cti_api.main:app --reload              # API on :8000
+cd apps/web && pnpm install --frozen-lockfile && pnpm dev   # UI on :3000
 ```
+
+Checks (the same as CI):
+
+```bash
+uv run pytest tests/unit tests/contract packages      # fast, no Docker
+uv run pytest tests/integration                       # needs Docker (testcontainers), ~7 minutes
+uv run ruff check . && uv run ruff format --check .
+uv run mypy packages/cti-core/src packages/cti-scraper/src
+cd apps/web && pnpm lint && pnpm exec next typegen && pnpm exec tsc --noEmit && pnpm build
+```
+
+After changing an endpoint or response schema, regenerate the API contract (CI fails on drift):
+`uv run python tools/export_openapi.py`, then `cd apps/web && pnpm run gen:api`.
+
+Scrapers: `uv run cti-scraper list | dry-run <id> | run <id>`; adding one is in `docs/ADDING_A_SCRAPER.md`.
 
 Pre-commit installs `gitleaks` (`.pre-commit-config.yaml`): commits containing secret patterns are rejected.
