@@ -1,4 +1,4 @@
-# Jalan pintas operasional. Detail: README.md dan docs/CUTOVER_RUNBOOK.md.
+# Jalan pintas operasional. Detail: README.md dan docs/CI_CD.md.
 .PHONY: help fresh-deploy fresh-status deploy backfill-published-at backfill-cve-mirror
 .PHONY: promote-cve-mirror compare-promotion-shadow catalog-mapping check-orphaned-tickets
 
@@ -40,7 +40,7 @@ check-orphaned-tickets:
 
 # Isi awal mirror CVE + katalog tech (ROADMAP #19). SOURCE = clone cvelistV5 atau zip rilisnya di host;
 # di-mount read-only ke /data. Tanpa ARGS = laporan saja (di-rollback); `ARGS=--apply` baru menulis.
-# Aman bersamaan dengan cve.mirror_sync (kunci advisory yang sama). Playbook: docs/CVE_CATALOG_DESIGN.md 8.
+# Aman bersamaan dengan cve.mirror_sync (kunci advisory yang sama). Lihat docs/CVE_END_TO_END.md.
 backfill-cve-mirror:
 	@test -n "$(SOURCE)" || { echo "SOURCE=<clone/zip cvelistV5> wajib diisi"; exit 2; }
 	docker compose --env-file docker/stack.env --profile app run --rm --no-deps -T \
@@ -50,7 +50,7 @@ backfill-cve-mirror:
 # Promosi mirror -> techstack (ROADMAP #19 irisan 4) terhadap SELURUH mirror: mengisi riwayat bayangan
 # sebelum perbandingan, atau riwayat entri yang baru di-Monitor. Tanpa ARGS = laporan (di-rollback);
 # `ARGS=--apply` baru menulis. MODE=shadow hanya menulis cve_promotion_shadow; MODE=live menulis
-# cve_tracker (tanpa notifikasi). Playbook: docs/CVE_CATALOG_DESIGN.md 8.
+# cve_tracker (tanpa notifikasi). Lihat docs/CVE_END_TO_END.md.
 promote-cve-mirror:
 	@test -n "$(MODE)" || { echo "MODE=shadow|live wajib diisi"; exit 2; }
 	docker compose --env-file docker/stack.env --profile app run --rm --no-deps -T \

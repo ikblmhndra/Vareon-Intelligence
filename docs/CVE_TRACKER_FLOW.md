@@ -279,7 +279,7 @@ on `main`).** Before that there was **no** automatic notification per new CVE: `
   chat without a thread). `.env.example` and `.env.prod.template` already contain it.
 - If the pipeline is replaced by mirror -> promotion (#19), the call point is the same: "a new `cve_tracker` row was created".
   That is already the case in the code (slice 4, `CVE_MIRROR__PROMOTE=live`; when `live` the `new_cve` scraper is suspended, slice 7,
-  `docs/CVE_CATALOG_CUTOVER.md`): `cve_promotion` fills
+  `docs/CVE_END_TO_END.md` section 3): `cve_promotion` fills
   `Session.info["cve_new_rows"]` and the `cve.mirror_sync` task calls `finish_run` after commit. Default
   `off`: the flow above is unchanged.
 

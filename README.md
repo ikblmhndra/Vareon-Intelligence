@@ -13,7 +13,7 @@ countries), and serves them through a web UI and Telegram alerts. It replaces th
 | `packages/*`, `scrapers/` | DB/enrichment core, scraper framework, the scrapers |
 | `docker/`, `docker-compose.yml` | images, nginx (TLS), example compose-level env |
 | `tools/ops`, `tools/seed` | operations scripts (deploy, backup, rollback) and seeding |
-| `docs/` | architecture, runbooks, phase notes, list of broken scrapers |
+| `docs/` | architecture, CI/CD, CVE pipeline, scraper guides, roadmap, per-release upgrade notes |
 
 ## Deploy from scratch
 
@@ -62,7 +62,7 @@ Options: `make fresh-deploy ARGS='--skip-build'` (images already built), `--skip
 | `TELEGRAM__BOT_TOKEN`, `TELEGRAM__CHAT_ID`, `TELEGRAM__THREAD_IDS` | **required** | tested with `getMe`/`getChat` (no message is sent). `THREAD_IDS` = 22 topics (including `github_poc` and `feed_twitter`, a dedicated thread for general tweets); `thread_id` 0 = the main chat, so fill in each topic's id (Copy Link on the topic in Telegram, the last number) if you want them separate. `check_secrets` prints a NOTE if they are still piled together |
 | `NVD__API_KEY` | optional | without a key you hit NVD's much lower public limit |
 | `GITHUB__TOKEN` | optional | used by the GitHub scrapers (PoC, TTP) |
-| `TWITTER__API_KEY` | optional | twitterapi.io, used by 4 Twitter scrapers that **share one credit balance** (see `docs/CUTOVER_RUNBOOK.md` section 8) |
+| `TWITTER__API_KEY` | optional | twitterapi.io, used by 4 Twitter scrapers that **share one credit balance** |
 | `X__BEARER_TOKEN` | optional | official X API, only a fallback for twitterapi.io |
 | `OTX__API_KEY` | optional | |
 | `GRAPH__*` | optional | email delivery (newsletter, CVE) via Microsoft Graph |
@@ -100,9 +100,9 @@ printed). 7. Syncs the MITRE ATT&CK catalog. 8. Workers, then **beat last** (bea
 3. The first time a scraper runs it uses *cold start* mode (at most 5 items per scraper). The Scrapers tab
    shows each scraper's status; scrapers missing their required data (point 2) show as `empty`/idle, which is
    expected.
-4. Install the Postgres backup timer (`docs/PROD_PREP.md`, `docker/ops/cti-pg-backup.*`) and run `verify`
+4. Install the Postgres backup timer (`docker/ops/cti-pg-backup.*`) and run `verify`
    once. There is no scheduled backup by default.
-5. Monitor: `docs/CUTOVER_RUNBOOK.md` sections 4 (first hour), 5 (first week), 9 (troubleshooting).
+5. Monitor: the Scrapers tab and `docs/SCRAPER_MAINTENANCE.md` (status meanings, troubleshooting).
 
 ### Deploy with a database from a backup (e.g. moving from staging)
 
@@ -145,25 +145,21 @@ docker compose --env-file docker/stack.env --profile app down -v   # -v = delete
 rm -rf secrets                                                     # old admin password
 ```
 
-## Migrating from the old system (not a fresh deploy)
-
-Requires the Mongo dump + dedup offset files from the old server, a warm start, and a staged cutover:
-`docs/CUTOVER_RUNBOOK.md` section 3. To compare with the old system while both run in parallel:
-`docs/PARALLEL_RUN_COMPARISON.md`.
-
 ## Documentation
 
 | File | What it is for |
 |---|---|
 | `docs/ARCHITECTURE.md` | runtime topology, data flows, access patterns, code paths, design decisions and known risks |
-| `docs/CUTOVER_RUNBOOK.md` | cutover, monitoring, backup/restore, rollback, troubleshooting, **what is not yet proven** (section 10) |
-| `docs/PROD_PREP.md` | old Mongo backup, Postgres backup timer, rollback drill |
 | `docs/CI_CD.md` | CI and **automatic CD to production** (self-hosted runner, `make deploy`, automatic rollback) |
-| `docs/SECRETS_ROTATION.md` | list of secrets and their rotation status |
+| `docs/prod-upgrade/<version>.md` | per-release upgrade notes: migrations, new `.env` keys, manual steps, rollback |
 | `docs/ADDING_A_SCRAPER.md` | adding a new scraper |
-| `docs/KNOWN_BROKEN.md` | broken/waived scrapers and their root causes |
-| `docs/CVE_TECH_MATCHING.md` | the Tech column in the CVE Tracker: problem, root cause, solution, limits, techstack standardisation plan |
-| `docs/PROGRESS.md` | work log per phase (Indonesian) |
+| `docs/SCRAPER_MAINTENANCE.md` | keeping running scrapers healthy: statuses, diagnosis, fixes |
+| `docs/CVE_END_TO_END.md` | the CVE pipeline end to end (start here for anything CVE) |
+| `docs/CVE_TRACKER_FLOW.md` | CVE Tracker tables, tickets, API rules and invariants |
+| `docs/CVE_TECH_MATCHING.md` | the Tech column in the CVE Tracker: problem, root cause, solution, limits |
+| `docs/ROADMAP.md` | open, live and parked roadmap items (`ROADMAP #N` in code) |
+| `docs/superpowers/specs/` | design specs of shipped features (P2-P7, redesign, logbook) |
+| `docs/openapi.json` | generated API contract (`tools/export_openapi.py`) |
 
 ## Local development
 

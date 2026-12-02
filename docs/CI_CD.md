@@ -50,10 +50,9 @@ SSH needs to be opened.
 
 ## What `deploy.sh` does (also runnable by hand: `make deploy`)
 
-Before upgrading prod across several releases, follow `docs/PROD_UPGRADE_0.8.20_TO_0.8.21.md` (per-release checks in
-`docs/prod-upgrade/<version>.md`). Prod older than 0.8.20 first follows `docs/PROD_UPGRADE_0.8.19_TO_0.8.20.md`, prod older
-than 0.8.19 `docs/PROD_UPGRADE_0.8.18_TO_0.8.19.md`, prod older than 0.8.18 `docs/PROD_UPGRADE_0.8.16_TO_0.8.18.md`, and
-prod older than 0.8.16 starts with `docs/PROD_UPGRADE_0.8.11_TO_0.8.16.md`.
+Before upgrading prod, read `docs/prod-upgrade/<version>.md` for **every** release between the running version and
+the target, in order (migrations, new `.env` keys, manual steps, rollback). Notes start at 0.8.11; older ones are in git
+history.
 
 | Step | On failure -> |
 |---|---|
@@ -68,7 +67,8 @@ prod older than 0.8.16 starts with `docs/PROD_UPGRADE_0.8.11_TO_0.8.16.md`.
   overwrite the rollback anchor with a broken image.
 - Automatic rollback uses `tools/ops/rollback.py` **without `--yes`**: if the rollback would need
   `alembic downgrade` (which can drop columns/tables), the script stops and raises a Telegram alarm (topic
-  `debug`) with manual instructions (`docs/CUTOVER_RUNBOOK.md` section 7). A DB downgrade is always a human decision.
+  `debug`) with manual instructions (and the rollback section of the release's `docs/prod-upgrade/<version>.md`). A DB downgrade
+  is always a human decision.
 - The deploy result (OK or failed) is reported to the Telegram `debug` topic using the `.env` in the production checkout.
 
 ## Limitations to know about

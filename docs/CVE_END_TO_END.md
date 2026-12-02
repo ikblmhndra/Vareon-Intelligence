@@ -15,8 +15,8 @@ version list in the UI's Changelog tells which release is live.
 |---|---|
 | Table-by-table behaviour of the tracker, tickets, API rules, invariants to keep | `docs/CVE_TRACKER_FLOW.md` (a snapshot of 2026-10-07: written before the mirror and catalog UI existed) |
 | Why the Tech column once disagreed with Affected, the text gate, `reconcile_cve_tech` | `docs/CVE_TECH_MATCHING.md` |
-| Design of the mirror, catalog and Monitor (slices 1-7) | `docs/CVE_CATALOG_DESIGN.md` |
-| Switching the tracker over from `new_cve` to the mirror, and back | `docs/CVE_CATALOG_CUTOVER.md` |
+| Design of the mirror, catalog and Monitor (slices 1-7) | `docs/ROADMAP.md` #19 and section 2.3 below |
+| Switching the tracker over from `new_cve` to the mirror, and back | section 3 below and `docs/prod-upgrade/0.8.13.md` |
 | Running the scraper CLI, ops tools | `docs/ADDING_A_SCRAPER.md`, `docs/SCRAPER_MAINTENANCE.md` |
 
 ## 1. The shape of it
@@ -143,7 +143,8 @@ entry means Path A is running; a `mirror` entry means Path B is `live`. Both can
 production listed only `new_cve` while the CVE DB tab held 122,864 CVEs: the mirror was enabled and
 `PROMOTE` was `off` or `shadow` (the API does not say which).
 
-Cutover and rollback steps: `docs/CVE_CATALOG_CUTOVER.md`. Rollback is a flag, never a migration.
+Cutover and rollback: set `CVE_MIRROR__PROMOTE` (`off` / `shadow` / `live`) and restart; see `docs/prod-upgrade/0.8.13.md`.
+Rollback is a flag, never a migration.
 
 Target state (from 0.8.13, set on prod after a 7-day watch, see `docs/prod-upgrade/0.8.13.md`): `PROMOTE=live` and
 `KEEP_LEGACY_NEW_CVE=false`, so the mirror is the single source and `new_cve` is suspended. Until then prod runs both.

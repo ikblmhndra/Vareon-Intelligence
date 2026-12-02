@@ -333,8 +333,8 @@ flowchart LR
   advisory lock, reads the cvelistV5 delta log, keeps a cursor and a retry queue in `job_state`, and applies
   each record to `cve_records` with catalog resolution. Promotion runs in the same savepoint.
 - **Modes.** `off`: mirror only. `shadow`: write `cve_promotion_shadow` to compare against `new_cve`. `live`:
-  upsert `cve_tracker` and suspend `new_cve` (`supersede.superseded_by_mirror`). Rollback is the flag. Runbook:
-  `docs/CVE_CATALOG_CUTOVER.md`.
+  upsert `cve_tracker` and suspend `new_cve` (`supersede.superseded_by_mirror`). Rollback is the flag. See
+  `docs/CVE_END_TO_END.md` section 3.
 - **Enrichment.** `cve.enrichment_sweep` calls `cti_api.services.cve_lookup` (CISA KEV, Exploit-DB, EPSS) and
   writes the result to every client's row for that `cve_id`.
 
@@ -752,7 +752,7 @@ Read these in order. Each starts at a real entry point.
 8. **CVE enrichment cost grows linearly.** `cve.enrichment_sweep` re-checks every true-positive CVE every
    3 hours with no freshness filter (Exploit-DB is the heaviest: per-CVE HTTP in batches of 5).
 9. **Two CVE ingest paths coexist** with different matchers until cutover. Shadow mode exists to compare
-   them; see `docs/CVE_CATALOG_CUTOVER.md`.
+   them; see `docs/CVE_END_TO_END.md` section 3.
 10. **Keys managed from the admin page are read with a synchronous database call.** `effective_settings()` runs one small query
     per process every 30 seconds, also from the API event loop. The sync engine has a 5-second `connect_timeout` for that reason
     (it applies to every sync connection, Celery included), but a database that answers slowly still blocks the loop for that
