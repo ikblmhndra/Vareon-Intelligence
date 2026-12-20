@@ -119,7 +119,8 @@ class GithubSettings(_StrictModel):
 
 
 class TwitterSettings(_StrictModel):
-    """twitterapi.io (sumber Twitter DEFAULT) -- BUKAN API resmi X, lihat `XSettings`."""
+    """twitterapi.io (sumber Twitter DEFAULT) -- BUKAN API resmi X, lihat `XSettings`. Layanannya
+    berhenti 2026-12-19 (semua panggilan HTTP 410); penggantinya `XdataapiSettings`."""
 
     api_key: str = ""
 
@@ -138,6 +139,14 @@ class XSettings(_StrictModel):
     pemisah nesting, `X__BEARER__TOKEN` dibaca sebagai `x.bearer.token`)."""
 
     bearer_token: str = ""
+
+
+class XdataapiSettings(_StrictModel):
+    """xdataapi.io (https://api.xdataapi.io) -- pengganti twitterapi.io, API baca-doang data X
+    dengan header `x-api-key`. Dipilih per-scraper lewat opsi `provider` di control plane, sama
+    seperti `XSettings`. Kunci SENDIRI (bukan kunci twitterapi.io). Env: `XDATAAPI__API_KEY`."""
+
+    api_key: str = ""
 
 
 class OtxSettings(_StrictModel):
@@ -436,6 +445,7 @@ class Settings(BaseSettings):
     github: GithubSettings = Field(default_factory=GithubSettings)
     twitter: TwitterSettings = Field(default_factory=TwitterSettings)
     x: XSettings = Field(default_factory=XSettings)
+    xdataapi: XdataapiSettings = Field(default_factory=XdataapiSettings)
     otx: OtxSettings = Field(default_factory=OtxSettings)
     abuseipdb: AbuseipdbSettings = Field(default_factory=AbuseipdbSettings)
     virustotal: VirustotalSettings = Field(default_factory=VirustotalSettings)

@@ -17,6 +17,7 @@ from cti_core.config import (
     Settings,
     TelegramSettings,
     TwitterSettings,
+    XdataapiSettings,
     XSettings,
 )  # fmt: skip
 
@@ -29,6 +30,7 @@ NVD_KEY = "nvd-SECRET-key-987654"  # gitleaks:allow
 GH_TOKEN = "ghp_SECRETSECRETSECRET1234"  # gitleaks:allow
 TW_KEY = "tw-SECRET-key-555555"  # gitleaks:allow
 X_BEARER = "AAAA-x-SECRET-bearer-777777"  # gitleaks:allow
+XD_KEY = "xd-SECRET-key-888888"  # gitleaks:allow
 
 
 def make_settings(**over: object) -> Settings:
@@ -41,6 +43,7 @@ def make_settings(**over: object) -> Settings:
         "github": GithubSettings(token=GH_TOKEN),
         "twitter": TwitterSettings(api_key=TW_KEY),
         "x": XSettings(bearer_token=X_BEARER),
+        "xdataapi": XdataapiSettings(api_key=XD_KEY),
     }  # fmt: skip
     return Settings(**{**base, **over})
 
@@ -63,6 +66,7 @@ def mock_all_ok(mock: respx.MockRouter) -> None:
     mock.get("https://api.x.com/2/usage/tweets").respond(
         json={"data": {"project_usage": "5551", "project_cap": "3000000"}}
     )
+    mock.get("https://api.xdataapi.io/v1/me").respond(json={"balance": 1000, "rate_limit_qps": 1})
 
 
 @respx.mock
@@ -79,6 +83,7 @@ def test_all_valid_keys_report_ok_and_exit_zero() -> None:
         "github": "OK",
         "twitter": "OK",
         "x": "OK",
+        "xdataapi": "OK",
         "graph": "SKIP",
     }
     assert cs.exit_code(results) == 0
@@ -148,7 +153,7 @@ def test_secrets_never_leak_even_when_the_error_message_contains_the_url() -> No
     output = " ".join(f"{r.name} {r.status} {r.detail}" for r in results)
 
     assert {r.name: r.status for r in results}["telegram"] == "FAIL"
-    for secret in (LLM_KEY, TG_TOKEN, NVD_KEY, GH_TOKEN, TW_KEY, X_BEARER):
+    for secret in (LLM_KEY, TG_TOKEN, NVD_KEY, GH_TOKEN, TW_KEY, X_BEARER, XD_KEY):
         assert secret not in output
     assert "ConnectError" in output
 

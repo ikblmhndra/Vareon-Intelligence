@@ -10,7 +10,7 @@ Probe dipindah dari `tools/ops/check_secrets.py` (image API tidak membawa `tools
   TIDAK: endpoint lookup indikatornya publik (key palsu pun HTTP 200), jadi probe-nya
   `GET /api/v1/users/me`, yang menolak key palsu. Pemetaan status sama untuk ketiganya: 401/403
   ditolak, 429 hanya NOTE (key diterima tapi kena batas), selain itu FAIL;
-- 429 di probe opsional (NVD, GitHub, twitterapi.io, X) juga NOTE, bukan FAIL;
+- 429 di probe opsional (NVD, GitHub, twitterapi.io, X, xdataapi.io) juga NOTE, bukan FAIL;
 - detail SELALU disamarkan (`scrub_values`) dan tidak pernah memuat pesan exception httpx (Telegram
   menaruh token di path URL); SEMUA exception probe jadi FAIL "probe error (<Tipe>)" dan ada
   batas total waktu, supaya request admin tidak jadi 500 atau menggantung.
@@ -41,6 +41,7 @@ from cti_core.config import (
     TelegramSettings,
     TwitterSettings,
     VirustotalSettings,
+    XdataapiSettings,
     XSettings,
 )
 from cti_core.runtime_secrets.registry import PROVIDERS
@@ -52,7 +53,7 @@ TG_TOKEN = "111222333:probe-telegram-aaaaaa"  # gitleaks:allow
 IOC_KEY = "probe-ioc-key-aaaaaa"  # gitleaks:allow
 GRAPH_SECRET = "probe-graph-secret-aaaaaa"  # gitleaks:allow
 GRAPH_TOKEN = "eyJ0probe-access-token-aaaaaa"  # gitleaks:allow
-SYNC_PROVIDERS = ["llm", "telegram", "graph", "nvd", "github", "twitter", "x"]
+SYNC_PROVIDERS = ["llm", "telegram", "graph", "nvd", "github", "twitter", "x", "xdataapi"]
 IOC_PROVIDERS = ["otx", "abuseipdb", "virustotal"]
 LOOKUP_PROVIDERS = ["abuseipdb", "virustotal"]  # lewat fungsi lookup produksi, indikator 8.8.8.8
 OTX_LOOKUP_URL = "https://otx.alienvault.com/api/v1/indicators/IPv4/8.8.8.8/general"
@@ -119,6 +120,7 @@ def mock_sync_ok(mock: respx.MockRouter) -> None:
     mock.get("https://api.x.com/2/usage/tweets").respond(
         json={"data": {"project_usage": "5551", "project_cap": "3000000"}}
     )
+    mock.get("https://api.xdataapi.io/v1/me").respond(json={"balance": 1000, "rate_limit_qps": 1})
 
 
 def install_msal(
@@ -311,6 +313,12 @@ OPTIONAL_PROBES = [
         r"https://api\.x\.com/2/usage/tweets",
         id="x",
     ),
+    pytest.param(
+        "xdataapi",
+        lambda key: XdataapiSettings(api_key=key),
+        r"https://api\.xdataapi\.io/v1/me",
+        id="xdataapi",
+    ),
 ]
 
 
@@ -480,7 +488,9 @@ def test_graph_probe_fails_when_the_response_has_neither_a_token_nor_an_error(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("provider", ["llm", "telegram", "nvd", "github", "twitter", "x"])
+@pytest.mark.parametrize(
+    "provider", ["llm", "telegram", "nvd", "github", "twitter", "x", "xdataapi"]
+)
 async def test_run_probe_maps_each_synchronous_provider_to_its_own_check(provider: str) -> None:
     """Hanya URL milik provider itu yang di-mock: probe yang tertukar memanggil URL lain dan
     ditolak respx."""

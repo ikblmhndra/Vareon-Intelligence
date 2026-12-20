@@ -1,5 +1,5 @@
 """Resolusi kredensial buat scraper yang butuh API key (GitHub, NVD,
-Twitter/twitterapi.io, X resmi). `fetch()` scraper SENGAJA gak pernah pegang objek
+Twitter/twitterapi.io, X resmi, xdataapi.io). `fetch()` scraper SENGAJA gak pernah pegang objek
 ini langsung (lihat docstring `ScrapeContext` di base.py) -- cuma dipanggil
 dari `Runner`/`_record_baseline` (CLI `verify --record`), yang keduanya
 udah punya akses `cti_core.config` buat bikin `ScraperHttpClient` SEBELUM
@@ -33,6 +33,8 @@ _CREDENTIAL_RESOLVERS: dict[str, _Resolver] = {
     "twitter": lambda s: {"X-API-Key": s.twitter.api_key} if s.twitter.api_key else None,
     # API resmi X (pay-per-use). Beda dari "twitter" (= twitterapi.io): header dan host lain.
     "x": lambda s: {"Authorization": f"Bearer {s.x.bearer_token}"} if s.x.bearer_token else None,
+    # xdataapi.io, pengganti twitterapi.io: nama header sama, tapi kuncinya sendiri dan host lain.
+    "xdataapi": lambda s: {"x-api-key": s.xdataapi.api_key} if s.xdataapi.api_key else None,
 }
 
 

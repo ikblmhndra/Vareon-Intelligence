@@ -9,8 +9,9 @@ hitungan), sedangkan pengumpulan adalah scraper (dedup, health, control plane).
 
 Perbedaan dari skrip lama:
   - Pencarian `CVE-<tahun>-`, jendela 30 menit (2x interval) dan dedup id tweet oleh
-    framework -- ganti kursor `since_id` di file. Sumber: twitterapi.io (default) atau API
-    resmi X via opsi `provider` (lihat `_twitter.py`) -- di X resmi scraper ini MAHAL
+    framework -- ganti kursor `since_id` di file. Sumber: twitterapi.io (default; berhenti
+    2026-12-19), xdataapi.io (penggantinya) atau API resmi X via opsi `provider` (lihat
+    `_twitter.py`) -- di X resmi scraper ini MAHAL
     (semua tweet "CVE-<tahun>-" di seluruh X ditagih per tweet), makanya default-nya tidak
     pindah.
   - Tweet yang menyebut CVE yang sama dua kali dihitung sekali (sama dengan lama).

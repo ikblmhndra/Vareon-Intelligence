@@ -121,7 +121,7 @@ Intel tab:
 | Accounts | the active rows of `monitored_accounts` (X Intel → Monitored Accounts) | two hardcoded lists in `collectors/tweet_alerts.py` (10 + 11 accounts) |
 | Item type / sink | `TweetJobItem` (`notify=False`) → `enrich_jobs` kind `tweet`; the enrich worker writes `tweets` (no Telegram) | `TweetJobItem` (`notify=True`) → `enrich_jobs` kind `tweet` (see "Tweet flow" below); Telegram and `tweets` are written by the enrich worker |
 | Enrichment | regex scan in `fetch()`; the LLM verdict (`classify_tweet` or the tweet gate) comes later from the enrich worker; saves author, media and LLM fields | regex scan, topic routing and per-account filters in `fetch()`; the LLM verdict comes later from the enrich worker (job `tweet`) |
-| Provider | twitterapi.io (default) or X official, chosen per scraper in the Scrapers tab | same |
+| Provider | twitterapi.io (default; stopped on 2026-12-19), X official or xdataapi.io, chosen per scraper in the Scrapers tab | same |
 
 **Tweet flow (persist-first).** Tweets join the persist-first path of articles; the LLM is no longer in the tweet
 scrapers' `fetch()`:
@@ -152,7 +152,9 @@ on X official). The twitterapi.io path of `monitor_x` is unchanged (one search p
 X official it keeps the per-account loop and the `rate_limit` pause between accounts, but reads each account
 through the shared adapter with a 6 h window (X official has no `since_id` in `TweetSearch`) and drops tweet
 ids at or below the stored maximum before the scan and the LLM call; rows have no author name, avatar,
-followers or media.
+followers or media. On xdataapi.io (added after twitterapi.io stopped on 2026-12-19, every call HTTP 410) it sends the
+same per-account query as the twitterapi.io path (with `since_id`) through `_xdataapi.search_query`, and rows keep
+the author name, avatar, followers and media.
 
 `monitor_x` resolves `since_id` per account from the highest stored `tweet_id` of its
 own rows (`reference_data._resolve_tweet_last_seen_ids`: `source = 'monitor_x'`, lowercase keys because
@@ -480,7 +482,7 @@ flowchart LR
 
 ### 3.8 Third-party keys (runtime secrets)
 
-The third-party keys (LLM, Telegram, Graph, NVD, GitHub, twitterapi.io, X, OTX, AbuseIPDB, VirusTotal) can be changed from
+The third-party keys (LLM, Telegram, Graph, NVD, GitHub, twitterapi.io, X, xdataapi.io, OTX, AbuseIPDB, VirusTotal) can be changed from
 the admin page **Third-party Keys** (superadmin only) and apply without a restart. The deployment-level secrets (database,
 Redis, JWT/session, OIDC and the master key itself) stay in `.env`: they are needed before the database can be read.
 

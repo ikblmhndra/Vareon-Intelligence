@@ -281,6 +281,7 @@ def test_the_scrapers_declare_the_choice_and_default_to_twitterapi_io() -> None:
         assert {c.value: c.credential for c in option.choices} == {
             "twitterapi_io": "twitter",
             "x_official": "x",
+            "xdataapi": "xdataapi",
         }
         assert cls.meta.credential == "twitter"  # = kredensial pilihan default
     assert "PERINGATAN BIAYA" in TrendingCve.meta.options[0].description

@@ -45,6 +45,18 @@ def test_x_official_header_is_a_bearer_token(monkeypatch: pytest.MonkeyPatch) ->
     assert resolve_credential_headers("x", settings=s) == {"Authorization": "Bearer x-test-bearer"}
 
 
+def test_xdataapi_header_uses_its_own_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """xdataapi.io: nama header sama dengan twitterapi.io, tapi kuncinya `XDATAAPI__API_KEY`."""
+    s = _settings(monkeypatch, **{"XDATAAPI__API_KEY": "xd-test-key"})
+    assert resolve_credential_headers("xdataapi", settings=s) == {"x-api-key": "xd-test-key"}
+
+
+def test_the_twitterapi_key_is_never_sent_to_xdataapi(monkeypatch: pytest.MonkeyPatch) -> None:
+    s = _settings(monkeypatch, **{"TWITTER__API_KEY": "tw-only"})
+    with pytest.raises(ConfigError, match="kosong"):
+        resolve_credential_headers("xdataapi", settings=s)  # kunci twitterapi.io tidak dipakai
+
+
 def test_x_and_twitterapi_secrets_do_not_shadow_each_other(monkeypatch: pytest.MonkeyPatch) -> None:
     s = _settings(monkeypatch, **{"TWITTER__API_KEY": "tw-only"})
     with pytest.raises(ConfigError, match="kosong"):

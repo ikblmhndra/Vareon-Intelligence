@@ -40,7 +40,7 @@ async def test_detail_lists_the_declared_option_with_its_effective_default(
     [option] = body["options"]
     assert option["key"] == "provider"
     assert (option["default"], option["value"]) == ("twitterapi_io", "twitterapi_io")
-    assert [c["value"] for c in option["choices"]] == ["twitterapi_io", "x_official"]
+    assert [c["value"] for c in option["choices"]] == ["twitterapi_io", "x_official", "xdataapi"]
     assert "pay-per-use" in option["description"]
     assert body["config"]["options"] is None
 

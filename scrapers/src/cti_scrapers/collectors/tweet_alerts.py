@@ -25,8 +25,9 @@ Alur per tweet (scraper TIDAK memanggil LLM; persist-first seperti artikel):
 Perbedaan dari skrip lama:
   - SATU query `(from:a OR from:b ...)` per run, bukan satu request per akun
     (free tier twitterapi.io ~1 request/5 detik; lihat `_twitterapi.py`).
-  - Sumber data: twitterapi.io (default) ATAU API resmi X v2, dipilih per-scraper lewat
-    opsi `provider` di control plane -- lihat `_twitter.py`. Auth ikut sumber yang dipilih.
+  - Sumber data: twitterapi.io (default; berhenti 2026-12-19), API resmi X v2, ATAU xdataapi.io
+    (pengganti twitterapi.io), dipilih per-scraper lewat opsi `provider` di control plane -- lihat
+    `_twitter.py`. Auth ikut sumber yang dipilih.
   - Dedup = id tweet oleh framework (worker memakai id tweet + topik buat notice), bukan `offset/tweetid.txt` yang
     ditulis SETELAH `time.sleep(3)` per tweet (crash di antaranya = kirim ulang).
   - Jendela pencarian 2x interval jadwal; tweet yang sudah pernah dikirim di

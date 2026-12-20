@@ -24,6 +24,7 @@ def test_the_cli_checks_are_unchanged_in_keys_and_order() -> None:
         "github",
         "twitter",
         "x",
+        "xdataapi",
         "graph",
     ]
 

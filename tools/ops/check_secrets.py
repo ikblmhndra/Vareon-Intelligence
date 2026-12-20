@@ -15,7 +15,8 @@ ketahuan sebelum go-live, bukan pas scraper pertama gagal jam 3 pagi.
 Yang dicek (read-only): LLM `GET /models` (tanpa generate, gak makan kuota),
 Telegram `getMe` + `getChat` (TIDAK ngirim pesan), NVD `resultsPerPage=1`,
 GitHub `/rate_limit`, twitterapi.io `user/info`, API resmi X `GET /2/usage/tweets` (bearer;
-endpoint pemakaian, tidak membaca satu tweet pun -- terverifikasi HTTP 200, tanpa tagihan baca).
+endpoint pemakaian, tidak membaca satu tweet pun -- terverifikasi HTTP 200, tanpa tagihan baca),
+xdataapi.io `GET /v1/me` (kunci dan saldo, tanpa membaca tweet).
 Microsoft Graph SENGAJA gak dites (cuma dilaporin terisi atau nggak) -- satu-satunya cara ngetes
 adalah ngirim/bikin email beneran.
 
@@ -39,6 +40,7 @@ from cti_api.services.secret_probes import (
     check_telegram,
     check_twitter,
     check_x,
+    check_xdataapi,
     redact,
 )
 
@@ -53,6 +55,7 @@ def _secrets(settings: Any) -> list[str]:
         settings.github.token,
         settings.twitter.api_key,
         settings.x.bearer_token,
+        settings.xdataapi.api_key,
         settings.graph.client_secret,
     ]
     return [v for v in vals if v and len(v) >= 6]
@@ -110,6 +113,7 @@ CHECKS = {
     "github": check_github,
     "twitter": check_twitter,
     "x": check_x,
+    "xdataapi": check_xdataapi,
     "graph": check_graph,
 }
 

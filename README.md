@@ -75,8 +75,9 @@ Options: `make fresh-deploy ARGS='--skip-build'` (images already built), `--skip
 | `TELEGRAM__BOT_TOKEN`, `TELEGRAM__CHAT_ID`, `TELEGRAM__THREAD_IDS` | **required** | tested with `getMe`/`getChat` (no message is sent). `THREAD_IDS` = 23 topics (see `.env.example`); `thread_id` 0 = the main chat, so fill in each topic's id (Copy Link on the topic in Telegram, the last number) if you want them separate. `check_secrets` prints a NOTE if they are still piled together |
 | `NVD__API_KEY` | optional | without a key you hit NVD's much lower public limit |
 | `GITHUB__TOKEN` | optional | used by the GitHub scrapers (PoC, TTP) |
-| `TWITTER__API_KEY` | optional | twitterapi.io, used by 4 Twitter scrapers that **share one credit balance** |
+| `TWITTER__API_KEY` | optional | twitterapi.io, used by 4 Twitter scrapers that **share one credit balance**. twitterapi.io stopped on 2026-12-19 (every call returns HTTP 410) |
 | `X__BEARER_TOKEN` | optional | official X API, only a fallback for twitterapi.io |
+| `XDATAAPI__API_KEY` | optional | xdataapi.io, a replacement for twitterapi.io (same search syntax, its own key from https://xdataapi.io/dashboard). Choose it per scraper in the Scrapers tab (`provider` = `xdataapi`). Search is limited to 9 calls a minute |
 | `OTX__API_KEY` | optional | |
 | `GRAPH__*` | optional | email delivery (newsletter, CVE) via Microsoft Graph |
 | `OIDC__*` | optional | SSO |

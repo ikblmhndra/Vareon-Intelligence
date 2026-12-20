@@ -169,7 +169,7 @@ fi
 if [ "$SKIP_SECRET_CHECK" -eq 1 ]; then
   say "2/9 cek secret dilewati (--skip-secret-check)"
 else
-  say "2/9 cek secret: probe live baca-doang ke LLM/Telegram/NVD/GitHub/twitterapi.io/X"
+  say "2/9 cek secret: probe live baca-doang ke LLM/Telegram/NVD/GitHub/twitterapi.io/X/xdataapi.io"
   # `compose run` (bukan `docker run --env-file`): compose membuang komentar inline di .env, docker run tidak.
   dc run --rm --no-deps -T -v "$PWD/tools:/tools:ro" --entrypoint python worker \
     /tools/ops/check_secrets.py || die "check_secrets gagal -- betulkan key yang ditolak di $ENV_FILE

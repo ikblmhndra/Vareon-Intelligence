@@ -185,6 +185,19 @@ def check_x(settings: Any, timeout: float) -> Result:
     )  # fmt: skip
 
 
+def check_xdataapi(settings: Any, timeout: float) -> Result:
+    """xdataapi.io (pengganti twitterapi.io). `GET /v1/me` = kunci, saldo, dan batas laju:
+    memvalidasi kunci TANPA membaca tweet. Kosong = SKIP (opsional, seperti twitter/x)."""
+
+    def note(r: httpx.Response) -> str:
+        return f"xdataapi.io menerima key | saldo {r.json().get('balance')} kredit"
+
+    return _optional(
+        "xdataapi", settings.xdataapi.api_key, "https://api.xdataapi.io/v1/me",
+        {"x-api-key": settings.xdataapi.api_key}, note, timeout,
+    )  # fmt: skip
+
+
 def check_graph_token(settings: Any, timeout: float) -> Result:
     """Validasi tenant/client/secret Graph dengan SATU permintaan token (tidak membuat atau
     mengirim email, jadi tidak ada efek samping). Yang TIDAK terbukti: izin tulis ke mailbox
@@ -216,6 +229,7 @@ PROBES: dict[str, Callable[[Any, float], Result]] = {
     "github": check_github,
     "twitter": check_twitter,
     "x": check_x,
+    "xdataapi": check_xdataapi,
 }
 
 _OTX_WHOAMI_URL = "https://otx.alienvault.com/api/v1/users/me"

@@ -56,6 +56,10 @@ Bandingkan sama script lama:
   tweet yang id-nya <= `tweet_last_seen_ids` dibuang SEBELUM scan (tanpa itu tiap tweet di jendela
   yang tumpang-tindih diproses ulang). Baris yang disimpan tanpa nama/avatar/followers/media: X resmi
   hanya mengirim username (lihat `_x_official.py`).
+- Opsi `provider=xdataapi` (2026-12-19): twitterapi.io berhenti hari itu (semua panggilan HTTP 410).
+  xdataapi.io memakai kueri per akun yang SAMA dengan jalur twitterapi.io (`_account_query`, dengan
+  `since_id`, jadi hanya tweet baru yang dibaca) lewat `_xdataapi.search_query`, dan tweet netralnya
+  membawa nama, avatar, followers dan media penulis. Error API = `ParseError` (gagal keras).
 """
 
 from __future__ import annotations
@@ -72,7 +76,7 @@ from cti_scraper.errors import ParseError
 from cti_scraper.items import TweetJobItem
 from cti_scraper.ratelimit import parse_rate
 
-from cti_scrapers.collectors import _tweet_item, _twitterapi
+from cti_scrapers.collectors import _tweet_item, _twitterapi, _xdataapi
 from cti_scrapers.collectors import _twitter as tw
 
 _MAX_PAGES_PER_ACCOUNT = 3
@@ -83,12 +87,13 @@ _OFFICIAL_WINDOW = timedelta(hours=6)
 Tweet yang sama di hari UTC yang sama tidak ditagih dua kali oleh X, jadi tumpang-tindih murah."""
 
 PROVIDER_OPTION = tw.provider_option(
-    "twitterapi.io = sumber UTAMA dan tetap dipakai selama masih bisa. X resmi = CADANGAN: pindah ke "
-    "sana hanya kalau twitterapi.io memang tidak bisa (kunci ditolak, kredit habis, layanan mati). "
-    "X resmi pay-per-use: tiap tweet yang dibaca ditagih (sekitar $0,005; tweet yang sama di hari "
-    "UTC yang sama tidak ditagih dua kali). Tiap akun dibaca dengan jendela 6 jam dan tweet yang "
-    "sudah tersimpan dilewati. Baris dari X resmi tanpa nama, avatar, followers, dan media penulis "
-    "(X hanya mengirim username). Pasang batas belanja di X Developer Console."
+    "twitterapi.io BERHENTI sejak 2026-12-19 (semua panggilan HTTP 410). xdataapi.io = "
+    "penggantinya: kueri per akun sama, kunci sendiri (XDATAAPI__API_KEY); search maksimal 9 "
+    "panggilan/menit. X resmi = CADANGAN pay-per-use: tiap tweet yang dibaca ditagih (sekitar "
+    "$0,005; tweet yang sama di hari UTC yang sama tidak ditagih dua kali). Di X resmi tiap akun "
+    "dibaca dengan jendela 6 jam dan tweet yang sudah tersimpan dilewati; barisnya tanpa nama, "
+    "avatar, followers, dan media penulis (X hanya mengirim username). Pasang batas belanja di X "
+    "Developer Console."
 )
 
 Candidate = tuple[str, str, Callable[[ScoreResult], TweetJobItem]]
@@ -104,16 +109,21 @@ def _parse_created_at(raw: str) -> datetime | None:
         return None
 
 
-def _fetch_tweets_for_account(
-    ctx: ScrapeContext, account: str, since_id: str | None
-) -> list[dict[str, Any]]:
+def _account_query(ctx: ScrapeContext, account: str, since_id: str | None) -> str:
+    """Kueri satu akun, sama untuk twitterapi.io dan xdataapi.io (operator pencarian X)."""
     query = f"from:{account} -is:retweet -filter:replies"
     if since_id:
         query += f" since_id:{since_id}"
     else:
         since_time = ctx.now - _FIRST_RUN_WINDOW
         query += f" since_time:{int(since_time.timestamp())}"
+    return query
 
+
+def _fetch_tweets_for_account(
+    ctx: ScrapeContext, account: str, since_id: str | None
+) -> list[dict[str, Any]]:
+    query = _account_query(ctx, account, since_id)
     params: dict[str, str] = {"query": query, "queryType": "Latest"}
     all_tweets: list[dict[str, Any]] = []
     next_cursor: str | None = None
@@ -185,6 +195,15 @@ def _twitterapi_candidates(
     return [(str(t["id"]), t.get("text", ""), partial(_build_tweet_item, t)) for t in raw_tweets]
 
 
+def _xdataapi_candidates(ctx: ScrapeContext, account: str, since_id: str | None) -> list[Candidate]:
+    """xdataapi.io: kueri per akun yang sama dengan jalur twitterapi.io (`since_id` di kueri, jadi
+    tidak ada saring ulang). `ParseError` kalau API menolak (kunci/kredit) -- tidak pernah "nol
+    tweet" diam-diam. Terlama dulu."""
+    query = _account_query(ctx, account, since_id)
+    found = tw.by_id(_xdataapi.search_query(ctx, query, max_pages=_MAX_PAGES_PER_ACCOUNT))
+    return [(t.id, t.text, partial(_tweet_item.tweet_job_item, t, notify=False)) for t in found]
+
+
 def _official_candidates(ctx: ScrapeContext, account: str, since_id: str | None) -> list[Candidate]:
     """X resmi lewat adapter bersama. `ParseError` kalau API menolak (kunci/kredit/akses) -- tidak
     pernah "nol tweet" diam-diam. Terlama dulu, dan id <= `since_id` dibuang sebelum scan/LLM."""
@@ -240,8 +259,11 @@ class MonitorX(BaseScraper):
         Bukan pengganti `_get_with_backoff`: itu tetap jaring pengaman reaktif kalau limit tetap
         abis (run lain di domain sama, jam jatuh di kelipatan 15 menit yang sama)."""
 
-        official = ctx.options.get(tw.PROVIDER_KEY, tw.TWITTERAPI_IO) == tw.X_OFFICIAL
-        candidates_for = _official_candidates if official else _twitterapi_candidates
+        provider = ctx.options.get(tw.PROVIDER_KEY, tw.TWITTERAPI_IO)
+        candidates_for = {
+            tw.X_OFFICIAL: _official_candidates,
+            tw.XDATAAPI: _xdataapi_candidates,
+        }.get(provider, _twitterapi_candidates)
 
         found = 0
         for i, account in enumerate(accounts):

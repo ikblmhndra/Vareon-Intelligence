@@ -33,6 +33,7 @@ ENV_VALUES: dict[tuple[str, str], str] = {
     ("github", "token"): "ghp-env-aaaaaa",  # gitleaks:allow
     ("twitter", "api_key"): "env-twitter-aaaaaa",  # gitleaks:allow
     ("x", "bearer_token"): "env-x-bearer-aaaaaa",  # gitleaks:allow
+    ("xdataapi", "api_key"): "env-xdataapi-aaaaaa",  # gitleaks:allow
     ("otx", "api_key"): "env-otx-aaaaaa",  # gitleaks:allow
     ("abuseipdb", "api_key"): "env-abuseipdb-aaaaaa",  # gitleaks:allow
     ("virustotal", "api_key"): "env-virustotal-aaaaaa",  # gitleaks:allow
@@ -88,6 +89,7 @@ def make_settings(*, keys: str = "", **over: Any) -> Settings:
         "github": _group("github"),
         "twitter": _group("twitter"),
         "x": _group("x"),
+        "xdataapi": _group("xdataapi"),
         "otx": _group("otx"),
         "abuseipdb": _group("abuseipdb"),
         "virustotal": _group("virustotal"),
