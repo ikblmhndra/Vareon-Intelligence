@@ -223,7 +223,7 @@ that is already stored (`articles.llm_ttp_status` `pending` until done, `skipped
 deleted when its work is done; `llm_calls` keeps the history.
 
 - **`enrich.llm(job_id, decision=None)`** (queue `enrich`, no Celery retry) calls the LLM outside any transaction. Gateway
-  errors (5xx, timeout, 429, empty reply, 400/401/403/404) and DB/network errors reschedule the job (`attempts+1`,
+  errors (any HTTP error status, timeout, empty reply) and DB/network errors reschedule the job (`attempts+1`,
   `next_attempt_at = now + min(60 min, 2^attempts min)`, no cap). Broken JSON three times or any other exception turns a
   `classify` job `failed` (waits for an analyst); a failing `ttp` job ends as `llm_ttp_status='failed'` and the article keeps
   its Tier 1 TTPs. A `ttp` job writes through `apply_ttps` and leaves analyst/legacy TTP mentions alone. An analyst
