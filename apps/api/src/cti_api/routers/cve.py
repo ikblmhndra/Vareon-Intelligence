@@ -785,6 +785,8 @@ async def create_draft_email(
         result = await cve_email_service.draft_email_for_cves(
             session, body.cve_ids, ticket_id, client_id=cid
         )
+    except cve_email_service.LlmUnavailable as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
     await AsyncAuditLogRepo(session).write(

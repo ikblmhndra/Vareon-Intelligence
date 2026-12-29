@@ -422,6 +422,26 @@ def test_gateway_error_reschedules_and_stores_nothing(
     assert job_row(session, job_id) is None
 
 
+def test_deprecated_model_keeps_the_tweet_job(
+    session: Session, sent: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Insiden prod 2026-12-29: gateway membalas 410 (model dihentikan) dan 43 job tweet terhapus,
+    padahal tweet-nya tidak bisa diambil lagi (`scraper_seen`)."""
+
+    def gone(text: str) -> ClassifyResult:
+        raise openai.APIStatusError(
+            "Model has been deprecated", response=httpx.Response(410, request=_REQ), body=None
+        )
+
+    monkeypatch.setattr(tweet_job, "classify_tweet", gone)
+    job_id = make_job(session)
+
+    assert jobs.run_job(job_id, now=NOW) == "retry"
+
+    job = job_row(session, job_id)
+    assert job is not None and (job.state, job.attempts) == ("pending", 1)
+
+
 def test_quota_exhausted_is_a_gateway_error(
     session: Session, sent: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -336,6 +336,30 @@ def test_gateway_error_reschedules_without_cap(
     assert _article(session) is None
 
 
+def _gone() -> openai.APIStatusError:
+    """Model dihentikan provider: SDK tidak punya kelas khusus untuk 410, jadi `APIStatusError`."""
+    return openai.APIStatusError(
+        "Model has been deprecated", response=httpx.Response(410, request=_REQ), body=None
+    )
+
+
+def test_deprecated_model_reschedules_instead_of_failing(
+    session: Session, alerts: list[object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job_id = _classify_job(session)
+    failed: list[tuple[str, str]] = []
+
+    def gone(title: str) -> ClassifyResult:
+        raise _gone()
+
+    monkeypatch.setattr(jobs, "classify", gone)
+
+    assert jobs.run_job(job_id, now=NOW, on_failed=lambda *a: failed.append(a)) == "retry"
+    job = _job(session, job_id)
+    assert job is not None and (job.attempts, job.state) == (1, "pending")
+    assert failed == []
+
+
 def test_json_error_fails_after_three(
     session: Session, alerts: list[object], monkeypatch: pytest.MonkeyPatch
 ) -> None:

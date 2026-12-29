@@ -135,6 +135,22 @@ def discard_inherited_connections() -> None:
             sync_engine.dispose(close=False)
 
 
+async def dispose_async_engine() -> None:
+    """Tutup pool async lalu lupakan engine-nya. Panggil di DALAM event loop yang memakainya:
+    koneksi asyncpg terikat ke loop itu dan tidak bisa ditutup baik-baik sesudah loop mati.
+
+    Beda dari `reset_engines()`, yang cuma membuang cache: koneksinya tetap terbuka sampai garbage
+    collector kebetulan jalan. Engine sync tidak disentuh, pool-nya tidak terikat loop."""
+    if not get_async_engine.cache_info().currsize:  # task tidak menyentuh DB
+        return
+    engine = get_async_engine()
+    try:
+        await engine.dispose()
+    finally:
+        get_async_engine.cache_clear()
+        _async_sessionmaker.cache_clear()
+
+
 def reset_engines() -> None:
     """Testing doang -- buang semua engine/sessionmaker singleton kalau
     Settings berubah di antar-test (mis. arah ke Postgres scratch beda)."""

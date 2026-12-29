@@ -66,6 +66,7 @@ def test_task_is_registered_on_the_enrich_queue_without_retries(enrich: Any) -> 
         (openai.AuthenticationError, True),
         (openai.PermissionDeniedError, True),
         (openai.NotFoundError, True),
+        (openai.APIStatusError, True),  # status tanpa kelas khusus di SDK, mis. 410
         (json.JSONDecodeError, False),
         (TypeError, False),
     ],

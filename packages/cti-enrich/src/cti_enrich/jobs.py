@@ -12,8 +12,8 @@ detik saat gateway lambat) memegang kunci URL dan koneksi DB sepanjang panggilan
    Job dihapus di transaksi yang SAMA dengan hasilnya, jadi job dan hasilnya tidak pernah
    tercatat dua kali (Review Focus 2/3).
 
-Kegagalan tidak di-retry Celery: gateway (5xx, timeout, 429, respons kosong, kuota, 400/401/
-403/404) = `attempts+1` dan jatuh tempo lagi dengan jeda `min(60, 2^attempts)` menit tanpa batas
+Kegagalan tidak di-retry Celery: gateway (status HTTP error apa pun, timeout, respons kosong,
+kuota) = `attempts+1` dan jatuh tempo lagi dengan jeda `min(60, 2^attempts)` menit tanpa batas
 (gateway akan pulih; breaker P7g menahan laju kirimnya); JSON rusak = `json_failures+1`, pada
 ke-3 job `failed` (job `ttp` malah dihapus dan artikel `llm_ttp_status='failed'`: TTP Tier 1-nya
 tetap); error lain = `failed` langsung supaya bug tidak berputar diam-diam. `last_error` selalu
@@ -79,16 +79,13 @@ OnFailed = Callable[[str, str], None]
 
 GATEWAY_ERRORS: tuple[type[BaseException], ...] = (
     openai.APIConnectionError,  # termasuk APITimeoutError
-    openai.InternalServerError,
-    openai.RateLimitError,
+    # SEMUA status HTTP. 5xx/429 pulih sendiri; 4xx = konfigurasi (model salah atau dihentikan,
+    # key dicabut): menunggu admin memperbaikinya, bukan bug per artikel. Sengaja kelas induknya,
+    # bukan daftar per status: 410 tidak punya kelas sendiri di SDK, jadi dulu dianggap bug dan
+    # 43 job tweet terhapus di prod (2026-12-29).
+    openai.APIStatusError,
     EmptyLLMResponse,
     OpenAIQuotaExhausted,  # kuota/kredit habis: pulih sendiri sesudah diisi ulang
-    # 400/401/403/404 = konfigurasi (model salah, key dicabut): menunggu admin memperbaikinya,
-    # bukan bug per artikel. Dulu `_CONFIG_ERRORS` di task `enrich.article`.
-    openai.BadRequestError,
-    openai.AuthenticationError,
-    openai.PermissionDeniedError,
-    openai.NotFoundError,
 )
 """Error gateway LLM: dijadwalkan ulang tanpa batas (`record_gateway_failure`)."""
 
