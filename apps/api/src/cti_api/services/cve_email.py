@@ -37,18 +37,29 @@ from __future__ import annotations
 import asyncio
 import datetime
 import json
+import logging
 import re
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import openai
 from cti_alerts.mailer import create_graph_draft
 from cti_core.config import platform_name
 from cti_core.db.repositories.cve import AsyncCveTrackerRepo
-from cti_core.llm.client import get_llm_client, parse_json_response
+from cti_core.llm.client import (
+    EmptyLLMResponse,
+    first_choice,
+    get_llm_client,
+    parse_json_response,
+)
 from cti_core.llm.usage import prompt_version
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cti_api.services.email_env import make_env
+
+logger = logging.getLogger(__name__)
 
 _TEMPLATE_DIR = Path(__file__).parent.parent / "templates"
 _TEMPLATE_FILE = "cve_notification_email.html"
@@ -148,10 +159,70 @@ def _cve_user_message(cve_data: dict[str, Any]) -> str:
         list_cap = max(1, list_cap // 2)
 
 
+_LLM_ATTEMPTS = 3
+_LLM_RETRY_DELAY_S = 1.0
+
+
+class LlmUnavailable(Exception):
+    """Model atau gateway LLM sedang tidak bisa dipakai. Pesannya tampil di toast UI, jadi tanpa
+    detail provider; penyebab aslinya ada di log dan `llm_calls`."""
+
+    def __init__(self, reason: str = "is temporarily unavailable") -> None:
+        super().__init__(
+            f"The AI model {reason}, so no draft was created. Try again in a few minutes."
+        )
+
+
+def _parse_json(content: str) -> dict[str, Any]:
+    return parse_json_response(content or "{}")
+
+
+def _is_degraded(exc: openai.BadRequestError) -> bool:
+    """NVIDIA NIM membalas 400 (bukan 5xx) saat model-nya tidak sehat: `Function id '...':
+    DEGRADED function cannot be invoked`. 400 lain berarti request-nya yang salah."""
+    return "degraded function" in str(exc).lower()
+
+
+def _complete[T](parse: Callable[[str], T], *, task: str, **request: Any) -> T:
+    """Balasan satu panggilan LLM, sudah lewat `parse`. Yang diulang di sini hanya model DEGRADED,
+    balasan tanpa `choices`, dan JSON rusak (balasan 200, jadi tercatat `ok` di `llm_calls`):
+    gateway combo (9router) bisa mengarahkan percobaan berikutnya ke model lain, sedangkan
+    timeout, 429 dan 5xx sudah di-retry SDK (`LLM__MAX_RETRIES`)."""
+    client, model_name = get_llm_client(task=task)
+    for attempt in range(1, _LLM_ATTEMPTS + 1):
+        try:
+            completion = client.chat.completions.create(model=model_name, **request)
+            return parse(first_choice(completion).message.content or "")
+        except (openai.BadRequestError, EmptyLLMResponse) as exc:
+            if isinstance(exc, openai.BadRequestError) and not _is_degraded(exc):
+                raise
+            logger.warning("cve_email_llm_unavailable task=%s attempt=%d: %s", task, attempt, exc)
+            if attempt == _LLM_ATTEMPTS:
+                raise LlmUnavailable from exc
+            time.sleep(_LLM_RETRY_DELAY_S * attempt)
+        except json.JSONDecodeError as exc:
+            logger.warning("cve_email_llm_bad_json task=%s attempt=%d: %s", task, attempt, exc)
+            if attempt == _LLM_ATTEMPTS:
+                raise LlmUnavailable("returned an unreadable answer") from exc
+        except (
+            openai.APIConnectionError,
+            openai.RateLimitError,
+            openai.InternalServerError,
+        ) as exc:
+            logger.warning("cve_email_llm_unavailable task=%s: %s", task, exc)
+            raise LlmUnavailable from exc
+        except openai.APIStatusError as exc:
+            if exc.status_code != 410:  # 410 = model dihentikan provider
+                raise
+            logger.warning("cve_email_llm_unavailable task=%s: %s", task, exc)
+            raise LlmUnavailable from exc
+    raise AssertionError("unreachable")
+
+
 def _llm_cve_validator(cve_data: dict[str, Any]) -> dict[str, Any]:
-    client, model_name = get_llm_client(task="cve_email_validate")
-    completion = client.chat.completions.create(
-        model=model_name,
+    result = _complete(
+        _parse_json,
+        task="cve_email_validate",
         messages=[
             {"role": "system", "content": _VALIDATOR_PROMPT},
             {"role": "user", "content": _cve_user_message(cve_data)},
@@ -161,16 +232,14 @@ def _llm_cve_validator(cve_data: dict[str, Any]) -> dict[str, Any]:
         response_format={"type": "json_object"},
         prompt_version=prompt_version(_VALIDATOR_PROMPT),
     )
-    content = completion.choices[0].message.content
-    result = parse_json_response(content or "{}")
     result.update(computed_fields(cve_data))
     return result
 
 
 def _dedup_mitigation(mitigation_list: list[str]) -> dict[str, Any]:
-    client, model_name = get_llm_client(task="cve_email_mitigation")
-    completion = client.chat.completions.create(
-        model=model_name,
+    result = _complete(
+        _parse_json,
+        task="cve_email_mitigation",
         messages=[
             {"role": "system", "content": _MITIGATION_PROMPT},
             {"role": "user", "content": str(mitigation_list)},
@@ -180,8 +249,6 @@ def _dedup_mitigation(mitigation_list: list[str]) -> dict[str, Any]:
         response_format={"type": "json_object"},
         prompt_version=prompt_version(_MITIGATION_PROMPT),
     )
-    content = completion.choices[0].message.content
-    result = parse_json_response(content or "{}")
     return result
 
 
@@ -196,9 +263,9 @@ Generate a concise HTML impact statement (max 100 words) covering:
 
 Wrap important phrases in <strong> tags. Return only the HTML fragment, no surrounding tags."""
 
-    client, model_name = get_llm_client(task="cve_email_risk")
-    completion = client.chat.completions.create(
-        model=model_name,
+    return _complete(
+        str,
+        task="cve_email_risk",
         messages=[
             {"role": "system", "content": prompt},
             {"role": "user", "content": risk_str},
@@ -207,7 +274,6 @@ Wrap important phrases in <strong> tags. Return only the HTML fragment, no surro
         n=1,
         prompt_version=prompt_version(prompt),
     )
-    return completion.choices[0].message.content or ""
 
 
 # ── Email rendering ───────────────────────────────────────────────────────────
