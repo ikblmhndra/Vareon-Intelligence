@@ -6,6 +6,16 @@ router `changelog.py`) -- parser-nya expect header persis
 `## [versi] - tanggal`, jangan ubah formatnya tanpa liat
 `apps/api/src/cti_api/routers/changelog.py`.
 
+## [0.8.23] - 2026-12-29
+
+**Perbaikan: worker tidak lagi menghabiskan koneksi Postgres, job LLM menunggu saat model dihentikan provider, dan draft email CVE tahan gangguan model.** Tanpa migrasi dan tanpa setting baru.
+
+### Diperbaiki
+- Task berkala di `worker` menutup koneksi database-nya setiap selesai. Sebelumnya koneksi hanya dilupakan dan bisa menumpuk sampai Postgres menolak semua klien (`too many clients already`), seperti di prod 2026-12-29.
+- Gateway LLM yang membalas HTTP 410 (model dihentikan) membuat job dijadwalkan ulang, sama seperti gangguan gateway lain. Sebelumnya job tweet terhapus permanen dan job artikel/TTP langsung gagal. Aturan ini sekarang berlaku untuk semua status error HTTP dari gateway.
+- Draft email CVE mencoba ulang (maksimal 3 percobaan) saat model berstatus DEGRADED, balasannya kosong, atau JSON-nya rusak. Kalau tetap gagal, API membalas 503 dengan pesan yang jelas, bukan 500 berisi pesan mentah provider.
+- Toast "Draft email failed" menampilkan pesan error-nya saja, bukan JSON mentah.
+
 ## [0.8.22] - 2026-12-19
 
 **Fitur: personal access token (PAT) supaya user bisa memanggil API dari curl, Postman, atau skrip tanpa login web, dan halaman API docs jadi Swagger UI standar.** Satu migrasi (`c4f1a9e2d7b3`), tanpa kunci `.env` baru. nginx sekarang meneruskan `/api/` ke cti-api; deploy compose otomatis, host-nginx harus menerapkan `nginx-cti.conf.example` manual.
