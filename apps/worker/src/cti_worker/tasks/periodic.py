@@ -63,17 +63,22 @@ def _run_async[T](coro: Coroutine[Any, Any, T]) -> T:
     closed` / "attached to a different loop" pas dispatch manual abis
     `ioc.decay_sweep` jalan duluan di worker proses yang sama.
 
-    Fix: `reset_engines()` (SUDAH ada, dipakai fixture test buat alasan
-    serupa) abis TIAP `asyncio.run()` kelar -- cache di-clear, panggilan
-    berikutnya (task apa pun, tick apa pun) bikin engine BARU di dalam
-    loop barunya sendiri. `finally` -- reset tetap jalan walau task di
-    atasnya raise."""
-    from cti_core.db.engine import reset_engines
+    Fix: engine async ditutup dan dilupakan tiap kali selesai, SEBELUM loop-nya mati, jadi
+    panggilan berikutnya (task apa pun, tick apa pun) bikin engine BARU di dalam loop barunya
+    sendiri. `finally` -- tetap jalan walau task di atasnya raise.
 
-    try:
-        return asyncio.run(coro)
-    finally:
-        reset_engines()
+    Dulu di sini `reset_engines()`, yang cuma membuang cache tanpa menutup koneksi. Insiden prod
+    2026-12-29: `worker` menumpuk 68 koneksi idle sampai Postgres menolak semua klien
+    (`too many clients already`)."""
+    from cti_core.db.engine import dispose_async_engine
+
+    async def _main() -> T:
+        try:
+            return await coro
+        finally:
+            await dispose_async_engine()
+
+    return asyncio.run(_main())
 
 
 # ── PIR alert ──────────────────────────────────────────────────────────────
